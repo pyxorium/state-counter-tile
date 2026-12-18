@@ -1,0 +1,11 @@
+{
+  "name": "state-counter-tile",
+  "private": true,
+  "description": "State Counter: a test web tile for saving a tile's state (the save-state protocol, rung 1: a host moves it to a new window).",
+  "type": "module",
+  "scripts": {
+    "test": "node --test test/*.test.mjs",
+    "dev": "node scripts/dev.mjs",
+    "publish-dry": "node scripts/publish-tile.mjs --dry-run"
+  }
+}

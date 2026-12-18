@@ -1,0 +1,74 @@
+/* State Counter: Mandala's ceramic glaze (Mandala Blocks' MANDALA_SET: cream, jade, terracotta). */
+:root {
+  --cream: #efe9dc;
+  --glaze: #f7f3ea;
+  --jade: #4f9a86;
+  --jade-deep: #3d7f6d;
+  --terracotta: #c0674c;
+  --terracotta-deep: #a4553d;
+  --charcoal: #45434a;
+  --tile: 220px;
+  --button: 80px;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--cream); }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; color: var(--charcoal); -webkit-tap-highlight-color: transparent; }
+
+#glaze { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+#glaze .ground { fill: var(--cream); }
+#glaze .line { stroke: var(--jade); stroke-width: 1.6; opacity: 0.55; }
+#glaze .heart { fill: var(--terracotta); opacity: 0.45; }
+#glaze .petal { fill: var(--terracotta); opacity: 0.35; }
+#glaze .dot .fill { fill: var(--terracotta); stroke: var(--terracotta-deep); stroke-width: 1; }
+#glaze .dot .shine { fill: #fff; opacity: 0.35; }
+#glaze .dot.new { transform-box: fill-box; transform-origin: center; animation: pop 260ms ease-out; }
+@keyframes pop { from { transform: scale(0.2); opacity: 0.2; } 60% { transform: scale(1.15); opacity: 1; } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { #glaze .dot.new { animation: none; } }
+
+#middle {
+  position: relative; height: 100%;
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: calc(var(--button) * 0.32);
+}
+
+/* The number on one glazed tile. */
+#plate {
+  width: var(--tile); height: var(--tile);
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: radial-gradient(circle at 34% 28%, #fffdf8 0%, var(--glaze) 46%, #eae3d3 100%);
+  border-radius: calc(var(--tile) * 0.09);
+  border: 3px solid var(--jade);
+  outline: 1.5px solid var(--jade); outline-offset: calc(var(--tile) * -0.06);
+  box-shadow: 0 2px 0 #d9cfba, 0 8px 22px rgba(69, 67, 74, 0.18);
+  padding: 0 calc(var(--tile) * 0.08);
+}
+#number {
+  font-weight: 650; line-height: 1; letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+  font-size: calc(var(--tile) * 0.46);
+  white-space: nowrap;
+}
+#number[data-len="4"], #number[data-len="5"] { font-size: calc(var(--tile) * 0.3); }
+#number[data-len="6"], #number[data-len="7"] { font-size: calc(var(--tile) * 0.2); }
+#number[data-len="8"], #number[data-len="9"], #number[data-len="10"], #number[data-len="11"],
+#number[data-len="12"], #number[data-len="13"] { font-size: calc(var(--tile) * 0.13); }
+#picked {
+  margin: calc(var(--tile) * 0.06) 0 0; font-size: max(12px, calc(var(--tile) * 0.065));
+  color: var(--jade-deep); font-style: italic; text-align: center;
+}
+#picked[hidden] { display: none; }
+
+/* The plus: a terracotta dot made bigger. */
+#plus {
+  width: var(--button); height: var(--button); border-radius: 50%; padding: 0;
+  border: 2px solid var(--terracotta-deep);
+  background: radial-gradient(circle at 36% 30%, #d98e74 0%, var(--terracotta) 55%, var(--terracotta-deep) 100%);
+  box-shadow: 0 3px 0 #8f4834, 0 6px 14px rgba(69, 67, 74, 0.22);
+  cursor: pointer; display: grid; place-items: center;
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+}
+#plus svg { width: 46%; height: 46%; }
+#plus path { stroke: #fffaf2; stroke-width: 3.2; stroke-linecap: round; fill: none; }
+#plus:active { transform: translateY(2px); box-shadow: 0 1px 0 #8f4834, 0 3px 8px rgba(69, 67, 74, 0.22); }
+#plus:focus-visible { outline: 3px solid var(--jade); outline-offset: 4px; }
+@media (prefers-reduced-motion: reduce) { #plus { transition: none; } }

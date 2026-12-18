@@ -1,0 +1,3 @@
+node_modules/
+/backups/
+__pycache__/

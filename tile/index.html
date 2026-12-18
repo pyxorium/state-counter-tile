@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>State Counter</title>
+<link rel="stylesheet" href="./style.css">
+</head>
+<body>
+<svg id="glaze" aria-hidden="true"></svg>
+<main id="middle">
+  <div id="plate">
+    <output id="number" aria-live="polite">0</output>
+    <p id="picked" hidden>picked up from the post</p>
+  </div>
+  <button id="plus" type="button" aria-label="Add one">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg>
+  </button>
+</main>
+<script type="module" src="./counter.js"></script>
+</body>
+</html>

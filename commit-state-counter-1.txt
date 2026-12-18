@@ -1,0 +1,27 @@
+cd C:\thunderbird-cafe\state-counter-tile
+Expand-Archive -Path state-counter-pictures.zip -DestinationPath tile -Force
+Remove-Item state-counter-pictures.zip
+npm test
+git init -b main
+git add .gitignore
+git add package.json
+git add README.md
+git add tile/index.html
+git add tile/counter.js
+git add tile/state-core.js
+git add tile/style.css
+git add tile/manifest.json
+git add tile/card.jpg
+git add tile/icon.jpg
+git add art/make-pictures.py
+git add scripts/dev.mjs
+git add scripts/host.html
+git add scripts/publish-tile.mjs
+git add scripts/lib/cid.js
+git add scripts/lib/dagcbor.js
+git add test/state-core.test.mjs
+git add test/publish.test.mjs
+git add test/browser/check_tile.py
+git add commit-state-counter-1.txt
+git status
+git commit -m "State Counter: a test tile for saving a tile's state (save-state protocol, version 1)"

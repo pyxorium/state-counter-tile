@@ -1,0 +1,5 @@
+{
+  "name": "State Counter",
+  "description": "A counter that keeps its count when a host moves it to a new window: a test tile for saving a tile's state (tiles-protocol state, version 1). Tap the plus; each tap adds a dot to the glaze.",
+  "sizing": { "width": 480, "height": 600 }
+}

@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>State Counter: stand-in host</title>
+<style>
+  body { font: 14px/1.4 system-ui, sans-serif; margin: 16px; background: #22252b; color: #e8e6e1; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  p.lede { margin: 0 0 12px; color: #b8b4ab; max-width: 70em; }
+  .bar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 8px 0; }
+  .bar label { color: #b8b4ab; }
+  button, select { font: inherit; padding: 5px 10px; border-radius: 6px; border: 1px solid #555; background: #343840; color: #eee; cursor: pointer; }
+  button.go { background: #4f9a86; border-color: #3d7f6d; color: #fff; }
+  .row { display: flex; gap: 18px; align-items: flex-start; flex-wrap: wrap; }
+  .side { display: flex; flex-direction: column; gap: 6px; }
+  .side h2 { font-size: 14px; margin: 0; display: flex; gap: 8px; align-items: center; }
+  .slot { position: relative; background: #111; border-radius: 8px; overflow: hidden; display: grid; place-items: center; color: #999; text-align: center; }
+  .slot iframe { border: 0; width: 100%; height: 100%; display: block; }
+  .slot .empty { padding: 20px; }
+  .note { min-height: 1.4em; color: #f0c987; font-size: 13px; }
+  #log { font: 12px/1.35 ui-monospace, monospace; background: #15171b; padding: 8px; border-radius: 6px; max-height: 220px; overflow: auto; white-space: pre-wrap; margin-top: 12px; }
+  a { color: #8cc3d6; }
+</style>
+</head>
+<body>
+<h1>State Counter: stand-in host</h1>
+<p class="lede">Plays the host's part of the save-state protocol, as Raku's tile posts will: the post on the left, a new tab on the right.
+Tap the post's plus a few times, then press <b>Open in a new tab →</b>: the post is asked for its state, stops, and the new tab starts with it ("picked up from the post").
+The tile alone, with no host: <a href="__TILE__" target="_blank" rel="noopener">__TILE__</a></p>
+
+<div class="bar">
+  <label>The tile's answer: <select id="mode">
+    <option value="ok">answered (as it is)</option>
+    <option value="silent">no answer in time (the host hears nothing)</option>
+    <option value="big">too big (the host's limit set to 16 bytes)</option>
+    <option value="notjson">not JSON (the host gets NaN in its place)</option>
+  </select></label>
+  <label><input type="checkbox" id="nohello"> the post's tile never says hello (as most tiles today)</label>
+  <label>Frames: <select id="shape">
+    <option value="360x540">phone (360 × 540)</option>
+    <option value="640x360">wide (640 × 360)</option>
+    <option value="420x420">square (420 × 420)</option>
+  </select></label>
+</div>
+<div class="bar">
+  <label>Or open the new tab with this data: <select id="bad">
+    <option value='{"v":1,"count":7}'>{ v: 1, count: 7 } (good)</option>
+    <option value='{"v":1,"count":"7"}'>count as text</option>
+    <option value='{"v":1,"count":-3}'>a negative count</option>
+    <option value='{"v":1,"count":2.5}'>not a whole number</option>
+    <option value='{"v":1,"count":1000000000000}'>too large</option>
+    <option value='{"v":2,"count":7}'>another version</option>
+    <option value='{"count":7}'>no version</option>
+    <option value='[1,2,3]'>a list</option>
+    <option value='"7"'>a bare text</option>
+    <option value='null'>null (start fresh)</option>
+  </select></label>
+  <button id="withData" type="button">Open the new tab with it</button>
+</div>
+
+<div class="row">
+  <div class="side">
+    <h2>The post <button id="move" class="go" type="button">Open in a new tab →</button> <button id="playPost" type="button">Play again</button></h2>
+    <div class="slot" id="postSlot"></div>
+    <div class="note" id="postNote"></div>
+  </div>
+  <div class="side">
+    <h2>The new tab <button id="closeTab" type="button">×</button></h2>
+    <div class="slot" id="tabSlot"><div class="empty">Nothing open yet.</div></div>
+    <div class="note" id="tabNote"></div>
+  </div>
+</div>
+<div id="log"></div>
+
+<script>
+const TILE = '__TILE__';
+const UP = 'tiles-protocol-up-state-payload', DOWN = 'tiles-protocol-down-state-payload';
+const WAIT_MS = 1000;                 // SS9: about one second
+const LIMIT = 1024 * 1024;            // SS10: up to 1 MB of JSON
+const $ = (id) => document.getElementById(id);
+const logEl = $('log');
+const log = (line) => { logEl.textContent += line + '\n'; logEl.scrollTop = logEl.scrollHeight; };
+
+// Each frame the host runs: its window, whether it said hello, and what to hand it on hello (once).
+const frames = { post: null, tab: null };
+let nextId = 1;
+const waiting = new Map();            // request id → resolve
+
+function shape() { const [w, h] = $('shape').value.split('x').map(Number); return { w, h }; }
+function sizeSlots() { const { w, h } = shape(); for (const s of [$('postSlot'), $('tabSlot')]) { s.style.width = `${w}px`; s.style.height = `${h}px`; } }
+$('shape').addEventListener('change', sizeSlots);
+
+function run(which, carry) {
+  const slot = $(which === 'post' ? 'postSlot' : 'tabSlot');
+  const f = document.createElement('iframe');
+  f.title = which === 'post' ? 'The post’s tile' : 'The new tab’s tile';
+  f.src = TILE;
+  slot.replaceChildren(f);
+  frames[which] = { frame: f, hello: false, carry, ignoreHello: which === 'post' && $('nohello').checked };
+  log(`${which}: started${carry !== undefined ? ' (something to hand in)' : ''}`);
+}
+function stop(which, words) {
+  const slot = $(which === 'post' ? 'postSlot' : 'tabSlot');
+  slot.replaceChildren(Object.assign(document.createElement('div'), { className: 'empty', textContent: words }));
+  frames[which] = null;
+}
+const which = (src) => Object.keys(frames).find((k) => frames[k] && frames[k].frame.contentWindow === src);
+
+// Plain JSON only: null, true/false, finite numbers, text, lists and plain objects. → its size in bytes, or -1.
+function jsonBytes(v) {
+  const ok = (x, depth) => {
+    if (depth > 64) return false;
+    if (x === null || typeof x === 'boolean' || typeof x === 'string') return true;
+    if (typeof x === 'number') return Number.isFinite(x);
+    if (Array.isArray(x)) return x.every((y) => ok(y, depth + 1));
+    if (typeof x === 'object' && Object.getPrototypeOf(x) === Object.prototype) return Object.values(x).every((y) => ok(y, depth + 1));
+    return false;
+  };
+  if (!ok(v, 0)) return -1;
+  return new TextEncoder().encode(JSON.stringify(v)).length;
+}
+
+addEventListener('message', (ev) => {
+  const k = which(ev.source);
+  const d = ev.data;
+  if (!k || !d || d.action !== UP || !d.payload || typeof d.payload !== 'object') return;
+  const p = d.payload, f = frames[k];
+  log(`${k} → host: ${JSON.stringify(p)}`);
+  if (p.type === 'hello' && p.version === 1) {
+    if (f.ignoreHello) { log(`(${k}: the hello ignored, as for a tile that never says it)`); return; }
+    f.hello = true;
+    // SS11: the reply to hello carries the state after a handover, null otherwise; handed over once.
+    const data = f.carry !== undefined ? f.carry : null;
+    f.carry = undefined;
+    f.frame.contentWindow.postMessage({ action: DOWN, payload: { type: 'start', data } }, '*');
+    log(`host → ${k}: ${JSON.stringify({ type: 'start', data })}`);
+    return;
+  }
+  if (p.type === 'state' && waiting.has(p.id)) {
+    if ($('mode').value === 'silent') { log('(the answer dropped: "no answer in time")'); return; }
+    const resolve = waiting.get(p.id); waiting.delete(p.id);
+    resolve($('mode').value === 'notjson' ? { v: 1, count: NaN } : p.data);
+  }
+});
+
+async function askState() {
+  const f = frames.post;
+  if (!f || !f.hello) return { ok: false, why: 'the tile never said hello' };
+  const id = `s${nextId++}`;
+  const answer = new Promise((resolve) => { waiting.set(id, resolve); setTimeout(() => { if (waiting.delete(id)) resolve(undefined); }, WAIT_MS); });
+  f.frame.contentWindow.postMessage({ action: DOWN, payload: { type: 'save', id } }, '*');
+  log(`host → post: ${JSON.stringify({ type: 'save', id })}`);
+  const data = await answer;
+  if (data === undefined) return { ok: false, why: 'no answer in time' };
+  const bytes = jsonBytes(data);
+  if (bytes < 0) return { ok: false, why: 'not plain JSON' };
+  if (bytes > ($('mode').value === 'big' ? 16 : LIMIT)) return { ok: false, why: `too big (${bytes} bytes)` };
+  return { ok: true, data, bytes };
+}
+
+$('move').addEventListener('click', async () => {
+  $('postNote').textContent = ''; $('tabNote').textContent = '';
+  const r = frames.post ? await askState() : { ok: false, why: 'the post isn’t playing' };
+  if (r.ok) {
+    // SS2: a move, not a copy: the post's copy stops. SS4: the new tab says its progress isn't kept.
+    stop('post', 'Stopped: its state moved to the new tab.');
+    run('tab', r.data);
+    $('tabNote').textContent = 'your progress isn’t saved when you close this';
+    log(`moved: ${r.bytes} bytes`);
+  } else {
+    // SS7: the arrow works as today: a fresh copy; the post keeps playing.
+    run('tab', undefined);
+    $('tabNote').textContent = 'this tile started over';
+    log(`not moved: ${r.why}`);
+  }
+});
+$('withData').addEventListener('click', () => {
+  $('tabNote').textContent = '';
+  run('tab', JSON.parse($('bad').value));
+});
+$('playPost').addEventListener('click', () => { $('postNote').textContent = ''; run('post', undefined); });
+$('closeTab').addEventListener('click', () => { stop('tab', 'Closed.'); $('tabNote').textContent = ''; });
+
+sizeSlots();
+run('post', undefined);
+window.__host = { frames, jsonBytes };
+</script>
+</body>
+</html>
