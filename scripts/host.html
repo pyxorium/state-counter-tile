@@ -25,8 +25,9 @@
 <body>
 <h1>State Counter: stand-in host</h1>
 <p class="lede">Plays the host's part of the save-state protocol, as Raku's tile posts will: the post on the left, a new tab on the right.
-Tap the post's plus a few times, then press <b>Open in a new tab →</b>: the post is asked for its state, stops, and the new tab starts with it ("picked up from the post").
+Tap the post's plus a few times, then press <b>Open in a new tab →</b>: the post is asked for its state, stops, and the new tab starts with it ("picked up where you left off").
 The tile alone, with no host: <a href="__TILE__" target="_blank" rel="noopener">__TILE__</a></p>
+<p class="lede">Rung 2, a tile file with its state inside: open a <code>.tile</code> file into the new tab (pick one, drop one on this page, or open one of the test files made here). A file with state opens where it was left off; any other file opens fresh, with a line saying why.</p>
 
 <div class="bar">
   <label>The tile's answer: <select id="mode">
@@ -56,6 +57,14 @@ The tile alone, with no host: <a href="__TILE__" target="_blank" rel="noopener">
     <option value='null'>null (start fresh)</option>
   </select></label>
   <button id="withData" type="button">Open the new tab with it</button>
+</div>
+
+<div class="bar" id="fileBar">
+  <button id="pickFile" type="button">Open a tile file…</button>
+  <input id="filePicker" type="file" hidden>
+  <label>or a test file: <select id="made">__MADE__</select></label>
+  <button id="openMade" type="button">Open it</button>
+  <a id="madeLink" href="/made/with-state.tile" download>download it</a>
 </div>
 
 <div class="row">
@@ -90,11 +99,12 @@ function shape() { const [w, h] = $('shape').value.split('x').map(Number); retur
 function sizeSlots() { const { w, h } = shape(); for (const s of [$('postSlot'), $('tabSlot')]) { s.style.width = `${w}px`; s.style.height = `${h}px`; } }
 $('shape').addEventListener('change', sizeSlots);
 
-function run(which, carry) {
+let loads = 0;
+function run(which, carry, src = TILE) {
   const slot = $(which === 'post' ? 'postSlot' : 'tabSlot');
   const f = document.createElement('iframe');
   f.title = which === 'post' ? 'The post’s tile' : 'The new tab’s tile';
-  f.src = TILE;
+  f.src = `${src}?load=${++loads}`;
   slot.replaceChildren(f);
   frames[which] = { frame: f, hello: false, carry, ignoreHello: which === 'post' && $('nohello').checked };
   log(`${which}: started${carry !== undefined ? ' (something to hand in)' : ''}`);
@@ -178,12 +188,43 @@ $('withData').addEventListener('click', () => {
   $('tabNote').textContent = '';
   run('tab', JSON.parse($('bad').value));
 });
+// Rung 2: open a tile file into the new tab. The dev server reads it (scripts/lib/tile-state-file.js) and serves its
+// tile on its own origin; the host hands the tile the state's data in reply to its hello, or null to start fresh.
+async function openFile(bytes, name) {
+  $('tabNote').textContent = '';
+  let r;
+  try { r = await (await fetch('/open', { method: 'POST', body: bytes })).json(); }
+  catch { r = { ok: false, reason: 'the dev server didn’t answer' }; }
+  if (!r.ok) { $('tabNote').textContent = `Couldn’t open “${name}”: ${r.reason}`; log(`file ${name}: refused: ${r.reason}`); return; }
+  const carry = r.state.status === 'ok' ? r.state.data : null;
+  run('tab', carry, r.url);
+  $('tabNote').textContent = `From the file “${name}”: ${r.words}`;
+  log(`file ${name}: ${r.name}, tile ${r.headerCid}, ${r.files} files, state ${r.state.status}${r.savedFrom ? `, saved from ${r.savedFrom}` : ''}`);
+  window.__lastOpen = r;
+}
+$('pickFile').addEventListener('click', () => $('filePicker').click());
+$('filePicker').addEventListener('change', async () => {
+  const f = $('filePicker').files[0]; $('filePicker').value = '';
+  if (f) openFile(new Uint8Array(await f.arrayBuffer()), f.name);
+});
+$('made').addEventListener('change', () => { $('madeLink').href = `/made/${$('made').value}.tile`; });
+$('openMade').addEventListener('click', async () => {
+  const kind = $('made').value;
+  openFile(new Uint8Array(await (await fetch(`/made/${kind}.tile`)).arrayBuffer()), `state-counter-${kind}.tile`);
+});
+addEventListener('dragover', (e) => { if (e.dataTransfer && [...e.dataTransfer.types].includes('Files')) e.preventDefault(); });
+addEventListener('drop', async (e) => {
+  const f = e.dataTransfer && e.dataTransfer.files[0];
+  if (!f) return;
+  e.preventDefault();
+  openFile(new Uint8Array(await f.arrayBuffer()), f.name);
+});
 $('playPost').addEventListener('click', () => { $('postNote').textContent = ''; run('post', undefined); });
 $('closeTab').addEventListener('click', () => { stop('tab', 'Closed.'); $('tabNote').textContent = ''; });
 
 sizeSlots();
 run('post', undefined);
-window.__host = { frames, jsonBytes };
+window.__host = { frames, jsonBytes, openFile };
 </script>
 </body>
 </html>

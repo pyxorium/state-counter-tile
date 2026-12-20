@@ -4,6 +4,10 @@
 //
 //   node scripts/publish-tile.mjs              publish (the first time: a new record) or update it in place after
 //   node scripts/publish-tile.mjs --dry-run    show what would happen; ask nothing, write nothing
+//   node scripts/publish-tile.mjs --new        publish as a NEW record, leaving the one in published.json as it is
+//                                              (with --dry-run too). Use it when tile posts play the old version:
+//                                              a post plays the version it was posted with, so updating in place
+//                                              would make those posts say the tile can't be shown.
 //
 // The first run makes a new tile record and writes its address into published.json (commit that file). Later runs
 // update that same record, so its address never changes: they upload only the files that changed, take the name,
@@ -89,11 +93,13 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
   readPublished = () => (existsSync(PUBLISHED_FILE) ? JSON.parse(readFileSync(PUBLISHED_FILE, 'utf8')) : null),
   writePublished = (o) => writeFileSync(PUBLISHED_FILE, JSON.stringify(o, null, 2) + '\n'),
   listTile = () => readdirSync(join(ROOT, TILE)),
-  now = () => new Date(), tid = () => newTid() } = {}) {
+  now = () => new Date(), tid = () => newTid(), fresh = false } = {}) {
   const FILES = filesToPublish();
   const fields = readManifestFields(readText(join(TILE, 'manifest.json')));
   const whole = readPublished() || {};
-  const published = whole.tile || null;
+  // --new: the record in published.json stays as it is, and this run publishes as if for the first time.
+  const kept = fresh && whole.tile && whole.tile.uri ? whole.tile : null;
+  const published = kept ? null : whole.tile || null;
   // Everything in tile\ is published (but manifest.json, which becomes the record's own fields): nothing extra hides there.
   const known = new Set(['manifest.json', ...FILES.map((f) => f.file.slice(TILE.length + 1))]);
   const extra = listTile().filter((n) => !known.has(n));
@@ -137,7 +143,8 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
 
   log(`\nTile: ${fields.name}  (@${ACCOUNT.handle})`);
   log(`Files: ${files.length}, ${(totalBytes / 1024).toFixed(0)} KB in all`);
-  log(uri ? `Address: ${uri}\nRecord now: ${current.cid}` : 'Not published yet: this makes a new record.');
+  log(uri ? `Address: ${uri}\nRecord now: ${current.cid}` : kept ? `A new record; the one at ${kept.uri} stays as it is.` : 'Not published yet: this makes a new record.');
+  if (current) log('Updating in place: tile posts of this tile will stop showing it (a post plays the version it was posted with). Use --new to keep them.');
   if (current && !changed.length && !fieldsChanged) { log('\nThe files and settings in tile\\ are the ones already published. Nothing to change.'); return { changed: false, uri }; }
   log('\nThis will:');
   for (const f of changed) log(`  - ${f.was ? 'replace' : 'add'} ${f.path} with ${f.file} (${(f.bytes.length / 1024).toFixed(1)} KB, ${f.cid})`);
@@ -156,7 +163,7 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
   });
   if (session.did !== ACCOUNT.did) throw new Error('That app password belongs to a different account; nothing was changed.');
   const auth = { Authorization: `Bearer ${session.accessJwt}` };
-  const ok = (await ask(current ? `Update ${fields.name} at ${uri}? [y/N] ` : `Publish ${fields.name} as a new tile from @${ACCOUNT.handle}? [y/N] `)).trim().toLowerCase();
+  const ok = (await ask(current ? `Update ${fields.name} at ${uri}? [y/N] ` : `Publish ${fields.name} as a new tile from @${ACCOUNT.handle}${kept ? ' (the one at ' + kept.uri + ' stays)' : ''}? [y/N] `)).trim().toLowerCase();
   if (ok !== 'y' && ok !== 'yes') { log('Stopped; nothing was changed.'); return { changed: false, uri }; }
 
   if (current) {
@@ -208,7 +215,11 @@ export async function runPublish({ fetchImpl = fetch, ask, askHidden, log = cons
   const earlier = current
     ? [{ uri: target, cid: current.cid, manifestCid: current.value.cid, files: Object.fromEntries(Object.entries(before.resources).map(([k, v]) => [k, v?.src?.ref?.$link || null])), replacedAt: now().toISOString() },
       ...((published && published.earlier) || [])]
-    : [];
+    : kept
+      ? [{ uri: kept.uri, cid: kept.cid, manifestCid: kept.manifestCid, files: kept.files, publishedAt: kept.publishedAt, ...(kept.revisedAt ? { revisedAt: kept.revisedAt } : {}),
+          stillPublished: true, keep: 'a separate record: tile posts of it play this version', supersededAt: now().toISOString() },
+        ...(kept.earlier || [])]
+      : [];
   writePublished({ ...whole, account: whole.account || { handle: ACCOUNT.handle, did: ACCOUNT.did }, tile: { ...entry, raku: rakuLink(target), earlier } });
   log(`\nDone. ${fields.name} is at ${target}, record ${put.cid}.`);
   log(`  open it in Raku: ${rakuLink(target)}`);
@@ -229,7 +240,8 @@ function makeAsk() {
 
 if (process.argv[1] && resolve(process.argv[1]).toLowerCase() === fileURLToPath(import.meta.url).toLowerCase()) {
   const io = makeAsk();
-  runPublish({ ask: io.ask, askHidden: io.askHidden, dryRun: process.argv.slice(2).includes('--dry-run') })
+  const args = process.argv.slice(2);
+  runPublish({ ask: io.ask, askHidden: io.askHidden, dryRun: args.includes('--dry-run'), fresh: args.includes('--new') })
     .catch((err) => { console.error(`\n${err.message}`); process.exitCode = 1; })
     .finally(() => io.close());
 }

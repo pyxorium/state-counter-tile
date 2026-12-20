@@ -153,3 +153,44 @@ test('refusals: a stray file in tile\\, a file over 10 MB, another account\'s pa
   await assert.rejects(runPublish(base(server(), store(), { readFile: (f) => (f.endsWith('card.jpg') ? big : read(f)) })), /over the 10 MB/);
   await assert.rejects(runPublish(base(server({ sessionDid: 'did:plc:someoneelse' }), store())), /different account/);
 });
+
+test('--new: a second record beside the first, the first untouched and kept in published.json', async () => {
+  const s = server(); const st = store();
+  const first = await runPublish(base(s, st));
+  const firstRecord = structuredClone(s.records.get(`${COLLECTION}/${KEY}`));
+  s.calls.length = 0;
+  const html = new TextEncoder().encode('<!doctype html><p>a new line</p>');
+  const NEW_KEY = '3n5aaaaaaaaa2';
+  const lines = [];
+  const r = await runPublish(base(s, st, { fresh: true, tid: () => NEW_KEY, log: (l) => lines.push(l), readFile: (f) => (f.endsWith('index.html') ? html : read(f)) }));
+  assert.equal(r.changed, true);
+  assert.equal(r.uri, `at://${ACCOUNT.did}/${COLLECTION}/${NEW_KEY}`);
+  assert.notEqual(r.uri, first.uri);
+  assert.ok(s.calls.includes('createRecord'));
+  assert.ok(!s.calls.includes('putRecord'));
+  assert.deepEqual(s.records.get(`${COLLECTION}/${KEY}`), firstRecord, 'the first record is untouched');
+  assert.match(lines.join('\n'), /stays as it is/);
+  const rec = s.records.get(`${COLLECTION}/${NEW_KEY}`).value;
+  assert.equal(rec.tile.resources['/'].src.ref.$link, await rawCid(html));
+  assert.equal(rec.cid, await dagCborCid(rec.tile));
+  assert.equal(st.published.tile.uri, r.uri);
+  assert.equal(st.published.tile.publishedAt, '2026-12-17T20:00:00.000Z');
+  assert.equal(st.published.tile.earlier.length, 1);
+  const kept = st.published.tile.earlier[0];
+  assert.equal(kept.uri, first.uri);
+  assert.equal(kept.stillPublished, true);
+  assert.equal(kept.cid, firstRecord.cid);
+  assert.equal(kept.files['/'], await rawCid(read('tile/index.html')));
+  // A later plain run updates the NEW record in place, and says what that does to posts.
+  const later = [];
+  await runPublish(base(s, st, { dryRun: true, log: (l) => later.push(l), readFile: (f) => (f.endsWith('style.css') ? html : f.endsWith('index.html') ? html : read(f)) }));
+  assert.match(later.join('\n'), new RegExp(`Address: at://${ACCOUNT.did}/${COLLECTION}/${NEW_KEY}`));
+  assert.match(later.join('\n'), /Use --new to keep them/);
+});
+
+test('--new before anything was published is a first publish', async () => {
+  const s = server(); const st = store();
+  const r = await runPublish(base(s, st, { fresh: true }));
+  assert.equal(r.uri, `at://${ACCOUNT.did}/${COLLECTION}/${KEY}`);
+  assert.deepEqual(st.published.tile.earlier, []);
+});
