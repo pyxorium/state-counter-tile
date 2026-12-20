@@ -4,19 +4,37 @@
     "did": "did:plc:fu65uxhacwbm75zdaop467wu"
   },
   "tile": {
-    "uri": "at://did:plc:fu65uxhacwbm75zdaop467wu/ing.dasl.masl/3n4xmhhqp2cnx",
-    "cid": "bafyreifmhuzr5xxfgttqn4y2cxhuocntbbohyftjuke6pp5zgt34c2xxny",
-    "manifestCid": "bafyreihphveykzcni6tihujqykmjtnyalomjnzmb5gnfo7nhwgbpm2save",
+    "uri": "at://did:plc:fu65uxhacwbm75zdaop467wu/ing.dasl.masl/3n54oxerjqc7m",
+    "cid": "bafyreihfayfyub6ou4jcykdggh5q7dmvf5lyhxeylbpdculwvh7lamsaju",
+    "manifestCid": "bafyreibifns4dgcazli3s3r5i3op22qqqu7vbz4khixcdwzsvks3pha5pm",
     "files": {
-      "/": "bafkreigd2avfn3fgxmjs6coiyct5vwbff7qddjh7rbdg4qnbo4wrc5e44y",
+      "/": "bafkreicl3stuwqfuteb4scx3bk4ju4w64rbivpyqvvkdkkappkmlp33ime",
       "/counter.js": "bafkreid5x4dicnb2rxmi2ox6h6rugwznnsqonlyq2jabid6nvzh572px4m",
       "/state-core.js": "bafkreifaznty22y4zuz6qdpnz3uost4ihyq2ltqpipisdwpvvb7hf5wb6m",
       "/style.css": "bafkreihel26beap27bxlpyw5nsh5hdnpsxcbysnwbpj63324xy5yqs6zea",
       "/icon.jpg": "bafkreidiajstvx7hxwdzxzdz2v2wz5xvdpph7cb4lsgq76kyzws4vzikvy",
       "/card.jpg": "bafkreigizdws2ztb5pgrqbbgl2ihqku66ilpntkiplm2s7ufvn35uv7zui"
     },
-    "publishedAt": "2026-12-18T18:23:32.312Z",
-    "raku": "https://raku.lexicographer.space/#t=at%3A%2F%2Fdid%3Aplc%3Afu65uxhacwbm75zdaop467wu%2Fing.dasl.masl%2F3n4xmhhqp2cnx&a=0",
-    "earlier": []
+    "publishedAt": "2026-12-20T18:51:31.432Z",
+    "raku": "https://raku.lexicographer.space/#t=at%3A%2F%2Fdid%3Aplc%3Afu65uxhacwbm75zdaop467wu%2Fing.dasl.masl%2F3n54oxerjqc7m&a=0",
+    "earlier": [
+      {
+        "uri": "at://did:plc:fu65uxhacwbm75zdaop467wu/ing.dasl.masl/3n4xmhhqp2cnx",
+        "cid": "bafyreifmhuzr5xxfgttqn4y2cxhuocntbbohyftjuke6pp5zgt34c2xxny",
+        "manifestCid": "bafyreihphveykzcni6tihujqykmjtnyalomjnzmb5gnfo7nhwgbpm2save",
+        "files": {
+          "/": "bafkreigd2avfn3fgxmjs6coiyct5vwbff7qddjh7rbdg4qnbo4wrc5e44y",
+          "/counter.js": "bafkreid5x4dicnb2rxmi2ox6h6rugwznnsqonlyq2jabid6nvzh572px4m",
+          "/state-core.js": "bafkreifaznty22y4zuz6qdpnz3uost4ihyq2ltqpipisdwpvvb7hf5wb6m",
+          "/style.css": "bafkreihel26beap27bxlpyw5nsh5hdnpsxcbysnwbpj63324xy5yqs6zea",
+          "/icon.jpg": "bafkreidiajstvx7hxwdzxzdz2v2wz5xvdpph7cb4lsgq76kyzws4vzikvy",
+          "/card.jpg": "bafkreigizdws2ztb5pgrqbbgl2ihqku66ilpntkiplm2s7ufvn35uv7zui"
+        },
+        "publishedAt": "2026-12-18T18:23:32.312Z",
+        "stillPublished": true,
+        "keep": "a separate record: tile posts of it play this version",
+        "supersededAt": "2026-12-20T18:51:31.432Z"
+      }
+    ]
   }
 }
